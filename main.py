@@ -1,44 +1,65 @@
-import time
-from telegram import Update, InlineQueryResultArticle, InputTextMessageContent
-from telegram.ext import Updater, CallbackContext, CommandHandler, MessageHandler, Filters, InlineQueryHandler
+from telegram import (
+    Update,
+    InlineQueryResultArticle,
+    InputTextMessageContent,
+)
+from telegram.ext import (
+    ApplicationBuilder,
+    ContextTypes,
+    CommandHandler,
+    MessageHandler,
+    filters,
+    InlineQueryHandler,
+)
 import configparser
 
 
 def initiate_bot() -> None:
     TOKEN = get_api_token()
-    updater = Updater(token=TOKEN, use_context=True)
-    dispatcher = updater.dispatcher
-    start_handler = CommandHandler('start', start)
-    dispatcher.add_handler(start_handler)
-    echo_handler = MessageHandler(Filters.text & (~Filters.command), echo)
-    dispatcher.add_handler(echo_handler)
-    caps_handler = CommandHandler('caps', caps)
-    dispatcher.add_handler(caps_handler)
-    inline_caps_handler = InlineQueryHandler(inline_caps)
-    dispatcher.add_handler(inline_caps_handler)
-    # handles all unknown commands (called last always)
-    unknown_handler = MessageHandler(Filters.command, unknown)
-    dispatcher.add_handler(unknown_handler)
-    updater.start_polling()
-    # time.sleep(2)
-    # updater.stop()
+    application = ApplicationBuilder().token(TOKEN).build()
+    application.add_handler(CommandHandler('start', start))
+    application.add_handler(
+        MessageHandler(filters.TEXT & (~filters.COMMAND), echo)
+    )
+    application.add_handler(CommandHandler('caps', caps))
+    application.add_handler(InlineQueryHandler(inline_caps))
+    application.add_handler(MessageHandler(filters.COMMAND, unknown))
+    application.run_polling()
 
 
-def start(update: Update, context: CallbackContext) -> None:
-    text = "I'm lghou's bot, please talk to me! I will repeat what you say"
-    context.bot.send_message(chat_id=update.effective_chat.id, text=text)
+async def start(
+    update: Update, context: ContextTypes.DEFAULT_TYPE
+) -> None:
+    text = (
+        "I'm lghou's bot, please talk to me! "
+        "I will repeat what you say"
+    )
+    await context.bot.send_message(
+        chat_id=update.effective_chat.id, text=text
+    )
 
 
-def echo(update: Update, context: CallbackContext) -> None:
-    context.bot.send_message(chat_id=update.effective_chat.id, text=update.message.text)
+async def echo(
+    update: Update, context: ContextTypes.DEFAULT_TYPE
+) -> None:
+    await context.bot.send_message(
+        chat_id=update.effective_chat.id,
+        text=update.message.text,
+    )
 
 
-def caps(update: Update, context: CallbackContext) -> None:
+async def caps(
+    update: Update, context: ContextTypes.DEFAULT_TYPE
+) -> None:
     text_caps = ' '.join(context.args).upper()
-    context.bot.send_message(chat_id=update.effective_chat.id, text=text_caps)
+    await context.bot.send_message(
+        chat_id=update.effective_chat.id, text=text_caps
+    )
 
 
-def inline_caps(update: Update, context: CallbackContext) -> None:
+async def inline_caps(
+    update: Update, context: ContextTypes.DEFAULT_TYPE
+) -> None:
     query = update.inline_query.query
     if not query:
         return
@@ -47,17 +68,30 @@ def inline_caps(update: Update, context: CallbackContext) -> None:
         InlineQueryResultArticle(
             id=query.upper(),
             title='Caps',
-            input_message_content=InputTextMessageContent(query.upper())
+            input_message_content=InputTextMessageContent(
+                query.upper()
+            ),
         )
     )
-    context.bot.answer_inline_query(update.inline_query.id, results)
+    await context.bot.answer_inline_query(
+        update.inline_query.id, results
+    )
 
 
-def unknown(update: Update, context: CallbackContext) -> None:
-    context.bot.send_message(chat_id=update.effective_chat.id, text="Sorry, I didn't understand that command.")
+async def unknown(
+    update: Update, context: ContextTypes.DEFAULT_TYPE
+) -> None:
+    await context.bot.send_message(
+        chat_id=update.effective_chat.id,
+        text="Sorry, I didn't understand that command.",
+    )
 
 
 def get_api_token() -> str:
+    import os
+    token = os.environ.get('TELEGRAM_BOT_TOKEN')
+    if token:
+        return token
     config = configparser.ConfigParser()
     config.read('config.ini')
     return config['DEFAULT']['API_TOKEN']
@@ -65,4 +99,3 @@ def get_api_token() -> str:
 
 if __name__ == '__main__':
     initiate_bot()
-
